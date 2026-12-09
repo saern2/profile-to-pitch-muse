@@ -14,7 +14,55 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      dm_user_settings: {
+        Row: {
+          created_at: string
+          desired_cta: string | null
+          max_chars: number
+          model: string
+          offer_summary: string
+          openrouter_key_ciphertext: string
+          pain_points: string | null
+          sender_company: string
+          sender_name: string
+          target_audience: string | null
+          tone: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          desired_cta?: string | null
+          max_chars?: number
+          model?: string
+          offer_summary: string
+          openrouter_key_ciphertext: string
+          pain_points?: string | null
+          sender_company: string
+          sender_name: string
+          target_audience?: string | null
+          tone?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          desired_cta?: string | null
+          max_chars?: number
+          model?: string
+          offer_summary?: string
+          openrouter_key_ciphertext?: string
+          pain_points?: string | null
+          sender_company?: string
+          sender_name?: string
+          target_audience?: string | null
+          tone?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
