@@ -1,0 +1,4 @@
+- [ ] Build email-based accounts and owner-private business settings; no extra profile fields.
+- [ ] Securely store each user’s OpenRouter key and call the n8n workflow server-side with the shared webhook secret.
+- [ ] Build the DM generation screen, settings screen, loading/error/result states, and verify core flows.
+- [ ] Request the n8n webhook URL and shared secret through the secure form after the server integration exists.
