@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project implementation rules
+
+- Keep n8n webhook settings validation and request-header construction in the shared DM contract so the server handler and tests use the same rules.

@@ -1,5 +1,6 @@
 - [x] Build email-based accounts and owner-private business settings; no extra profile fields.
 - [x] Securely store each user’s OpenRouter key and call the n8n workflow server-side with the shared webhook secret.
 - [x] Build the DM generation screen, settings screen, and loading/error/result states.
-- [ ] Collect the n8n production webhook URL and shared secret through the secure form.
-- [ ] Verify live generation after the user saves both webhook values and their account settings.
+- [x] Collect the n8n production webhook URL and shared secret through the secure form.
+- [x] Confirm a clean app build and passing workflow tests after wiring the webhook settings.
+- [ ] Verify live generation after account settings are saved and a LinkedIn test profile URL is provided.
