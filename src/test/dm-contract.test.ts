@@ -2,8 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   businessSettingsInputSchema,
+  buildN8nWebhookHeaders,
   buildWorkflowPayload,
   isLinkedInProfileUrl,
+  N8N_WEBHOOK_SECRET_ENV,
+  N8N_WEBHOOK_URL_ENV,
+  readN8nWebhookSettings,
   toClientSettings,
   type BusinessSettings,
 } from "@/lib/dm-contract";
@@ -22,6 +26,27 @@ const settings: BusinessSettings = {
 };
 
 describe("DM workflow contract", () => {
+  it("uses the exact webhook secret names expected by the app settings", () => {
+    expect(N8N_WEBHOOK_URL_ENV).toBe("N8N_WEBHOOK_URL");
+    expect(N8N_WEBHOOK_SECRET_ENV).toBe("N8N_WEBHOOK_SECRET");
+  });
+
+  it("requires both webhook values and accepts only secure production URLs", () => {
+    expect(readN8nWebhookSettings({
+      N8N_WEBHOOK_URL: "https://n8n.example/webhook/dm",
+      N8N_WEBHOOK_SECRET: "test-webhook-secret",
+    })).toEqual({ url: "https://n8n.example/webhook/dm", secret: "test-webhook-secret" });
+    expect(readN8nWebhookSettings({ N8N_WEBHOOK_URL: "https://n8n.example/webhook/dm" })).toBeNull();
+    expect(readN8nWebhookSettings({ N8N_WEBHOOK_URL: "http://n8n.example/webhook/dm", N8N_WEBHOOK_SECRET: "test-webhook-secret" })).toBeNull();
+  });
+
+  it("sends the shared secret through the x-dm-secret header", () => {
+    expect(buildN8nWebhookHeaders("test-webhook-secret")).toEqual({
+      "content-type": "application/json",
+      "x-dm-secret": "test-webhook-secret",
+    });
+  });
+
   it("keeps the workflow defaults at 280 characters and openrouter/free", () => {
     const payload = buildWorkflowPayload(settings, "https://www.linkedin.com/in/example", undefined, "test-key");
 

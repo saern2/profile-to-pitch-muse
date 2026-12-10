@@ -2,6 +2,29 @@ import { z } from "zod";
 
 export const DEFAULT_MAX_CHARS = 280;
 export const DEFAULT_MODEL = "openrouter/free";
+export const N8N_WEBHOOK_URL_ENV = "N8N_WEBHOOK_URL";
+export const N8N_WEBHOOK_SECRET_ENV = "N8N_WEBHOOK_SECRET";
+
+export function readN8nWebhookSettings(env: Record<string, string | undefined>) {
+  const url = env[N8N_WEBHOOK_URL_ENV];
+  const secret = env[N8N_WEBHOOK_SECRET_ENV];
+  if (!url || !secret) return null;
+
+  try {
+    if (new URL(url).protocol !== "https:") return null;
+  } catch {
+    return null;
+  }
+
+  return { url, secret };
+}
+
+export function buildN8nWebhookHeaders(secret: string) {
+  return {
+    "content-type": "application/json",
+    "x-dm-secret": secret,
+  };
+}
 
 export const businessSettingsInputSchema = z.object({
   senderName: z.string().trim().min(1, "Your name is required.").max(160),

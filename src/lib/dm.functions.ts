@@ -3,9 +3,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   buildWorkflowPayload,
+  buildN8nWebhookHeaders,
   businessSettingsInputSchema,
   generateInputSchema,
   isLinkedInProfileUrl,
+  readN8nWebhookSettings,
   type WorkflowFailure,
   type WorkflowResult,
 } from "./dm-contract";
@@ -111,27 +113,16 @@ export const generateLinkedInDm = createServerFn({ method: "POST" })
       };
     }
 
-    const webhookUrl = process.env["N8N_WEBHOOK_URL"];
-    const webhookSecret = process.env["N8N_WEBHOOK_SECRET"];
-    if (!webhookUrl || !webhookSecret) {
-      return { ok: false, error: "workflow_not_configured", message: "The DM workflow is not connected yet. Please try again later." };
-    }
-    try {
-      if (new URL(webhookUrl).protocol !== "https:") {
-        return { ok: false, error: "workflow_not_configured", message: "The DM workflow is not connected yet. Please try again later." };
-      }
-    } catch {
+    const webhook = readN8nWebhookSettings(process.env);
+    if (!webhook) {
       return { ok: false, error: "workflow_not_configured", message: "The DM workflow is not connected yet. Please try again later." };
     }
 
     const payload = buildWorkflowPayload(settings.settings, linkedinUrl, data.context, settings.openrouterKey);
     try {
-      const response = await fetch(webhookUrl, {
+      const response = await fetch(webhook.url, {
         method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-dm-secret": webhookSecret,
-        },
+        headers: buildN8nWebhookHeaders(webhook.secret),
         body: JSON.stringify(payload),
         signal: AbortSignal.timeout(180_000),
       });
@@ -143,7 +134,7 @@ export const generateLinkedInDm = createServerFn({ method: "POST" })
         parsed = null;
       }
 
-      const secrets = [settings.openrouterKey, webhookSecret];
+      const secrets = [settings.openrouterKey, webhook.secret];
       if (!response.ok) {
         return failureFromResponse(
           parsed,
