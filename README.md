@@ -23,6 +23,27 @@ This project was built with [Lovable](https://lovable.dev).
 
 **Live app**: https://profile-to-pitch-muse.lovable.app
 
+## Deploying on Hostinger
+
+- **Node.js:** 22 or newer.
+- **Build command:** `NITRO_PRESET=node-server npm run build`
+- **Start command:** `npm run start` (runs `node .output/server/index.mjs`).
+
+Set these environment variables in Hostinger:
+
+**Build time** — available when the app is built, for browser sign-in:
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
+
+**Server runtime** — available to the running Node.js app:
+- `SUPABASE_URL`
+- `SUPABASE_PUBLISHABLE_KEY`
+- `OPENROUTER_KEY_ENCRYPTION_SECRET`
+- `N8N_WEBHOOK_URL`
+- `N8N_WEBHOOK_SECRET`
+
+Keep `OPENROUTER_KEY_ENCRYPTION_SECRET` unchanged to keep existing saved keys readable. If you use a different value, users will need to re-enter their OpenRouter key in Settings. The DM flow does not require `SUPABASE_SERVICE_ROLE_KEY`.
+
 ## Build with Lovable
 
 Continue developing this project in the [Lovable editor](https://lovable.dev/projects/24585027-a6c9-4ed4-b3db-7a0c0b2f8c8b).

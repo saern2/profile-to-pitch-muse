@@ -1,4 +1,6 @@
 import type { Tables } from "@/integrations/supabase/types";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 import {
   toClientSettings,
   type BusinessSettings,
@@ -7,6 +9,14 @@ import {
 } from "./dm-contract";
 
 type DmSettingsRow = Tables<"dm_user_settings">;
+type UserScopedClient = SupabaseClient<Database>;
+
+class EncryptionSecretUnavailableError extends Error {
+  constructor() {
+    super("Secure key storage is not available.");
+    this.name = "EncryptionSecretUnavailableError";
+  }
+}
 
 function encodeBase64(bytes: Uint8Array): string {
   let binary = "";
@@ -21,7 +31,7 @@ function decodeBase64(value: string): Uint8Array {
 
 async function getEncryptionKey(): Promise<CryptoKey> {
   const secret = process.env["OPENROUTER_KEY_ENCRYPTION_SECRET"];
-  if (!secret) throw new Error("Secure key storage is not available.");
+  if (!secret) throw new EncryptionSecretUnavailableError();
   const material = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret));
   return crypto.subtle.importKey("raw", material, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
 }
@@ -52,9 +62,8 @@ async function decryptProviderKey(value: string): Promise<string> {
   return new TextDecoder().decode(decrypted);
 }
 
-async function loadRow(userId: string): Promise<DmSettingsRow | null> {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin
+async function loadRow(supabase: UserScopedClient, userId: string): Promise<DmSettingsRow | null> {
+  const { data, error } = await supabase
     .from("dm_user_settings")
     .select("*")
     .eq("user_id", userId)
@@ -63,17 +72,20 @@ async function loadRow(userId: string): Promise<DmSettingsRow | null> {
   return data;
 }
 
-export async function getUserDmSettings(userId: string): Promise<BusinessSettings | null> {
-  const row = await loadRow(userId);
+export async function getUserDmSettings(
+  supabase: UserScopedClient,
+  userId: string,
+): Promise<BusinessSettings | null> {
+  const row = await loadRow(supabase, userId);
   return row ? toClientSettings(row as PersistedDmSettings) : null;
 }
 
 export async function saveUserDmSettings(
+  supabase: UserScopedClient,
   userId: string,
   input: BusinessSettingsInput,
 ): Promise<BusinessSettings> {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: existing, error: existingError } = await supabaseAdmin
+  const { data: existing, error: existingError } = await supabase
     .from("dm_user_settings")
     .select("openrouter_key_ciphertext")
     .eq("user_id", userId)
@@ -87,7 +99,7 @@ export async function saveUserDmSettings(
   if (!encryptedKey) throw new Error("An OpenRouter key is required before saving.");
 
   const optionalText = (value: string | undefined) => value?.trim() || null;
-  const { data, error } = await supabaseAdmin
+  const { data, error } = await supabase
     .from("dm_user_settings")
     .upsert(
       {
@@ -113,12 +125,24 @@ export async function saveUserDmSettings(
 }
 
 export async function getDmSettingsForGeneration(
+  supabase: UserScopedClient,
   userId: string,
-): Promise<{ settings: BusinessSettings; openrouterKey: string } | null> {
-  const row = await loadRow(userId);
+): Promise<
+  | { settings: BusinessSettings; openrouterKey: string }
+  | { settings: BusinessSettings; keyNeedsReplacement: true }
+  | null
+> {
+  const row = await loadRow(supabase, userId);
   if (!row) return null;
-  return {
-    settings: toClientSettings(row as PersistedDmSettings),
-    openrouterKey: await decryptProviderKey(row.openrouter_key_ciphertext),
-  };
+
+  const settings = toClientSettings(row as PersistedDmSettings);
+  try {
+    return {
+      settings,
+      openrouterKey: await decryptProviderKey(row.openrouter_key_ciphertext),
+    };
+  } catch (error) {
+    if (error instanceof EncryptionSecretUnavailableError) throw error;
+    return { settings, keyNeedsReplacement: true };
+  }
 }

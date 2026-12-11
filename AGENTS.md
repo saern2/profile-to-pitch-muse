@@ -32,3 +32,4 @@ use the editor.
 ## Project implementation rules
 
 - Keep n8n webhook settings validation and request-header construction in the shared DM contract so the server handler and tests use the same rules.
+- Use the authenticated user's client from `requireSupabaseAuth` for DM settings reads and writes, guarded by owner-only RLS, so external hosting does not need a service-role key.

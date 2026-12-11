@@ -20,12 +20,12 @@ import {
 
 export const getDmSettings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => ({ settings: await getUserDmSettings(context.userId) }));
+  .handler(async ({ context }) => ({ settings: await getUserDmSettings(context.supabase, context.userId) }));
 
 export const saveDmSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => businessSettingsInputSchema.parse(input))
-  .handler(async ({ data, context }) => saveUserDmSettings(context.userId, data));
+  .handler(async ({ data, context }) => saveUserDmSettings(context.supabase, context.userId, data));
 
 const workflowErrors = new Set([
   "invalid_url",
@@ -105,12 +105,19 @@ export const generateLinkedInDm = createServerFn({ method: "POST" })
       return { ok: false, error: "invalid_url", message: "Enter a valid LinkedIn profile URL to continue." };
     }
 
-    const settings = await getDmSettingsForGeneration(context.userId);
-    if (!settings) {
+    const generationSettings = await getDmSettingsForGeneration(context.supabase, context.userId);
+    if (!generationSettings) {
       return {
         ok: false,
         error: "missing_fields",
         message: "Add your business details and OpenRouter key in Settings before generating a DM.",
+      };
+    }
+    if ("keyNeedsReplacement" in generationSettings) {
+      return {
+        ok: false,
+        error: "openrouter_key_decryption_failed",
+        message: "Your saved OpenRouter key could not be decrypted. Re-enter your OpenRouter key in Settings, then try again.",
       };
     }
 
@@ -119,7 +126,7 @@ export const generateLinkedInDm = createServerFn({ method: "POST" })
       return { ok: false, error: "workflow_not_configured", message: "The DM workflow is not connected yet. Please try again later." };
     }
 
-    const payload = buildWorkflowPayload(settings.settings, linkedinUrl, data.context, settings.openrouterKey);
+    const payload = buildWorkflowPayload(generationSettings.settings, linkedinUrl, data.context, generationSettings.openrouterKey);
     try {
       const response = await fetch(webhook.url, {
         method: "POST",
@@ -135,7 +142,7 @@ export const generateLinkedInDm = createServerFn({ method: "POST" })
         parsed = null;
       }
 
-      const secrets = [settings.openrouterKey, webhook.secret];
+      const secrets = [generationSettings.openrouterKey, webhook.secret];
       if (!response.ok) {
         if (response.status === 403) {
           return { ok: false, error: "workflow_error", message: n8nWebhookErrorMessage(response.status) };
@@ -146,7 +153,7 @@ export const generateLinkedInDm = createServerFn({ method: "POST" })
           secrets,
         );
       }
-      return parseWorkflowResponse(parsed, settings.settings.model, secrets);
+      return parseWorkflowResponse(parsed, generationSettings.settings.model, secrets);
     } catch (error) {
       if (error instanceof Error && error.name === "TimeoutError") {
         return { ok: false, error: "workflow_timeout", message: "The research is taking longer than expected. Please try again in a moment." };

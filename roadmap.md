@@ -3,4 +3,5 @@
 - [x] Build the DM generation screen, settings screen, and loading/error/result states.
 - [x] Collect the n8n production webhook URL and shared secret through the secure form.
 - [x] Confirm a clean app build and passing workflow tests after wiring the webhook settings.
+- [ ] Support Hostinger Node deployment with user-scoped DM settings, encryption-key recovery, origin-aware auth links, and deployment instructions.
 - [ ] Verify live generation after account settings are saved and a LinkedIn test profile URL is provided.
