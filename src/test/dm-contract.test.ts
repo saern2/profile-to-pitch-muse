@@ -5,6 +5,7 @@ import {
   buildN8nWebhookHeaders,
   buildWorkflowPayload,
   isLinkedInProfileUrl,
+  n8nWebhookErrorMessage,
   N8N_WEBHOOK_SECRET_ENV,
   N8N_WEBHOOK_URL_ENV,
   readN8nWebhookSettings,
@@ -41,10 +42,26 @@ describe("DM workflow contract", () => {
   });
 
   it("sends the shared secret through the x-dm-secret header", () => {
-    expect(buildN8nWebhookHeaders("test-webhook-secret")).toEqual({
+    expect(buildN8nWebhookHeaders(" \n test-webhook-secret \r\n ")).toEqual({
       "content-type": "application/json",
       "x-dm-secret": "test-webhook-secret",
     });
+  });
+
+  it("trims the configured secret and rejects whitespace-only values", () => {
+    expect(readN8nWebhookSettings({
+      N8N_WEBHOOK_URL: "https://n8n.example/webhook/dm",
+      N8N_WEBHOOK_SECRET: "  test-webhook-secret\n",
+    })).toEqual({ url: "https://n8n.example/webhook/dm", secret: "test-webhook-secret" });
+    expect(readN8nWebhookSettings({
+      N8N_WEBHOOK_URL: "https://n8n.example/webhook/dm",
+      N8N_WEBHOOK_SECRET: " \r\n ",
+    })).toBeNull();
+  });
+
+  it("shows a clear owner-facing message when n8n rejects the shared secret", () => {
+    expect(n8nWebhookErrorMessage(403)).toBe("The app's connection secret doesn't match n8n. Contact the owner.");
+    expect(n8nWebhookErrorMessage(500)).toBe("The workflow returned an error (500). Please try again.");
   });
 
   it("keeps the workflow defaults at 280 characters and openrouter/free", () => {

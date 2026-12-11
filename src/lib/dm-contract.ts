@@ -7,7 +7,7 @@ export const N8N_WEBHOOK_SECRET_ENV = "N8N_WEBHOOK_SECRET";
 
 export function readN8nWebhookSettings(env: Record<string, string | undefined>) {
   const url = env[N8N_WEBHOOK_URL_ENV];
-  const secret = env[N8N_WEBHOOK_SECRET_ENV];
+  const secret = env[N8N_WEBHOOK_SECRET_ENV]?.trim();
   if (!url || !secret) return null;
 
   try {
@@ -22,8 +22,15 @@ export function readN8nWebhookSettings(env: Record<string, string | undefined>) 
 export function buildN8nWebhookHeaders(secret: string) {
   return {
     "content-type": "application/json",
-    "x-dm-secret": secret,
+    "x-dm-secret": secret.trim(),
   };
+}
+
+export function n8nWebhookErrorMessage(status: number): string {
+  if (status === 403) {
+    return "The app's connection secret doesn't match n8n. Contact the owner.";
+  }
+  return `The workflow returned an error (${status}). Please try again.`;
 }
 
 export const businessSettingsInputSchema = z.object({

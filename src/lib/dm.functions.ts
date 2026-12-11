@@ -7,6 +7,7 @@ import {
   businessSettingsInputSchema,
   generateInputSchema,
   isLinkedInProfileUrl,
+  n8nWebhookErrorMessage,
   readN8nWebhookSettings,
   type WorkflowFailure,
   type WorkflowResult,
@@ -136,9 +137,12 @@ export const generateLinkedInDm = createServerFn({ method: "POST" })
 
       const secrets = [settings.openrouterKey, webhook.secret];
       if (!response.ok) {
+        if (response.status === 403) {
+          return { ok: false, error: "workflow_error", message: n8nWebhookErrorMessage(response.status) };
+        }
         return failureFromResponse(
           parsed,
-          `The workflow returned an error (${response.status}). Please try again.`,
+          n8nWebhookErrorMessage(response.status),
           secrets,
         );
       }
