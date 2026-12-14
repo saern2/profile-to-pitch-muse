@@ -14,6 +14,134 @@ export type Database = {
   }
   public: {
     Tables: {
+      dm_batch_items: {
+        Row: {
+          batch_id: string
+          context: string | null
+          created_at: string
+          error: string | null
+          id: string
+          linkedin_url: string
+          message: string | null
+          position: number
+          result: Json | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          batch_id: string
+          context?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          linkedin_url: string
+          message?: string | null
+          position: number
+          result?: Json | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          batch_id?: string
+          context?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          linkedin_url?: string
+          message?: string | null
+          position?: number
+          result?: Json | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dm_batch_items_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "dm_batches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dm_batches: {
+        Row: {
+          callback_token_hash: string
+          created_at: string
+          dispatch_error: string | null
+          id: string
+          status: string
+          total: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          callback_token_hash: string
+          created_at?: string
+          dispatch_error?: string | null
+          id?: string
+          status?: string
+          total: number
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          callback_token_hash?: string
+          created_at?: string
+          dispatch_error?: string | null
+          id?: string
+          status?: string
+          total?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      dm_user_api_keys: {
+        Row: {
+          cooldown_until: string | null
+          created_at: string
+          id: string
+          key_ciphertext: string
+          key_hint: string
+          label: string
+          last_checked_at: string | null
+          last_outcome: string | null
+          position: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          cooldown_until?: string | null
+          created_at?: string
+          id?: string
+          key_ciphertext: string
+          key_hint?: string
+          label?: string
+          last_checked_at?: string | null
+          last_outcome?: string | null
+          position?: number
+          user_id?: string
+        }
+        Update: {
+          cooldown_until?: string | null
+          created_at?: string
+          id?: string
+          key_ciphertext?: string
+          key_hint?: string
+          label?: string
+          last_checked_at?: string | null
+          last_outcome?: string | null
+          position?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       dm_user_settings: {
         Row: {
           created_at: string
@@ -68,7 +196,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      record_dm_batch_result: {
+        Args: {
+          p_batch_id: string
+          p_item_id: string
+          p_result: Json
+          p_token: string
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
