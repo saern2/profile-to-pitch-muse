@@ -318,7 +318,7 @@ export function buildBatchPayload(args: {
   token: string;
   settings: BusinessSettings;
   openrouterKeys: { id: string; key: string }[];
-  items: { id: string; linkedinUrl: string; context?: string | null }[];
+  items: { id: string; linkedinUrl: string; context?: string | null | undefined }[];
 }): BatchPayload {
   const text = (value: string | null | undefined) => value?.trim() ?? "";
   const { settings } = args;

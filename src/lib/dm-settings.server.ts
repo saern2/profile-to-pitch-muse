@@ -11,7 +11,7 @@ import {
 type DmSettingsRow = Tables<"dm_user_settings">;
 type UserScopedClient = SupabaseClient<Database>;
 
-class EncryptionSecretUnavailableError extends Error {
+export class EncryptionSecretUnavailableError extends Error {
   constructor() {
     super("Secure key storage is not available.");
     this.name = "EncryptionSecretUnavailableError";
@@ -36,7 +36,7 @@ async function getEncryptionKey(): Promise<CryptoKey> {
   return crypto.subtle.importKey("raw", material, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
 }
 
-async function encryptProviderKey(value: string): Promise<string> {
+export async function encryptProviderKey(value: string): Promise<string> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const encrypted = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv },
@@ -49,7 +49,7 @@ async function encryptProviderKey(value: string): Promise<string> {
   return `v1.${encodeBase64(combined)}`;
 }
 
-async function decryptProviderKey(value: string): Promise<string> {
+export async function decryptProviderKey(value: string): Promise<string> {
   if (!value.startsWith("v1.")) throw new Error("Saved key format is not supported.");
   const bytes = decodeBase64(value.slice(3));
   const iv = bytes.slice(0, 12);
