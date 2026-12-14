@@ -24,8 +24,7 @@ import {
   getDmSettingsForGeneration,
 } from "./dm-settings.server";
 
-// Row shapes for the round-1 tables (docs/round1-batch-schema.sql). They are declared here so
-// this file compiles before and after Lovable regenerates src/integrations/supabase/types.ts.
+// Row shapes for the round-1 tables (drizzle/migrations/0002_create_dm_batch_storage.sql).
 type ApiKeyRow = {
   id: string;
   user_id: string;
