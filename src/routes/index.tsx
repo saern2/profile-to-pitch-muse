@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Check, Clipboard, LoaderCircle, MessageCircle, Sparkles } from "lucide-react";
 
 import { AppFrame } from "@/components/app-frame";
+import { BulkPanel } from "@/components/bulk-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,7 +13,16 @@ import { useAppAuth } from "@/lib/auth-context";
 import { getDmSettings, generateLinkedInDm } from "@/lib/dm.functions";
 import type { BusinessSettings, WorkflowResult } from "@/lib/dm-contract";
 
+const BATCH_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const Route = createFileRoute("/")({
+  validateSearch: (search: Record<string, unknown>): { batch?: string; mode?: "bulk" } => {
+    const batch = typeof search["batch"] === "string" ? search["batch"] : "";
+    return {
+      ...(BATCH_ID_PATTERN.test(batch) && { batch }),
+      ...(search["mode"] === "bulk" && { mode: "bulk" as const }),
+    };
+  },
   head: () => ({
     meta: [
       { title: "Fieldnote — Research-based LinkedIn DMs" },
@@ -39,6 +49,8 @@ function describeValue(value: unknown): string {
 function DmWriterPage() {
   const { user, loading: authLoading } = useAppAuth();
   const navigate = useNavigate();
+  const search = Route.useSearch();
+  const bulkMode = Boolean(search.batch) || search.mode === "bulk";
   const loadSettings = useServerFn(getDmSettings);
   const generate = useServerFn(generateLinkedInDm);
   const [settings, setSettings] = useState<BusinessSettings | null>(null);
@@ -143,7 +155,48 @@ function DmWriterPage() {
           </p>
         </div>
 
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] lg:gap-12">
+        <div
+          role="group"
+          aria-label="How many profiles"
+          className="mb-8 inline-flex rounded-sm border border-border p-1"
+        >
+          <Button
+            type="button"
+            size="sm"
+            variant={bulkMode ? "ghost" : "secondary"}
+            aria-pressed={!bulkMode}
+            onClick={() => void navigate({ to: "/", search: {} })}
+          >
+            Single profile
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={bulkMode ? "secondary" : "ghost"}
+            aria-pressed={bulkMode}
+            onClick={() => void navigate({ to: "/", search: { mode: "bulk" } })}
+          >
+            Bulk, up to 25
+          </Button>
+        </div>
+
+        {bulkMode ? (
+          <BulkPanel
+            batchId={search.batch}
+            onBatchChange={(batch) =>
+              void navigate({ to: "/", search: batch ? { batch } : { mode: "bulk" } })
+            }
+          />
+        ) : null}
+
+        <div
+          hidden={bulkMode}
+          className={
+            bulkMode
+              ? undefined
+              : "grid gap-10 lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] lg:gap-12"
+          }
+        >
           <section aria-labelledby="profile-heading">
             <h2 id="profile-heading" className="text-lg font-semibold">Prospect profile</h2>
             <form onSubmit={handleGenerate} className="mt-6 space-y-6">

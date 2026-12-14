@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { KeyRound, LoaderCircle, Save } from "lucide-react";
 
 import { AppFrame } from "@/components/app-frame";
+import { BackupKeysSection } from "@/components/backup-keys";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -255,6 +256,7 @@ function SettingsPage() {
             </div>
           </form>
         )}
+        {!loadingSettings && hasSavedKey ? <BackupKeysSection /> : null}
       </main>
     </AppFrame>
   );
