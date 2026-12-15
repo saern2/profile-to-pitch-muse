@@ -109,7 +109,13 @@ export type BatchDeps = {
   now: () => Date;
 };
 
-const defaultDeps = (): BatchDeps => ({ env: process.env, fetch, now: () => new Date() });
+// fetch is wrapped so it is never called as a method of this object: Cloudflare Workers
+// (Lovable's hosting) reject that with "Illegal invocation".
+const defaultDeps = (): BatchDeps => ({
+  env: process.env,
+  fetch: (input, init) => fetch(input, init),
+  now: () => new Date(),
+});
 
 function redact(value: string, secrets: string[]): string {
   return secrets.reduce(

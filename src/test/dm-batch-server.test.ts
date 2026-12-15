@@ -383,3 +383,22 @@ describe("backup keys", () => {
     expect(db.tables["dm_user_api_keys"]).toHaveLength(50);
   });
 });
+
+describe("hosting runtime", () => {
+  it("calls the global fetch unbound, as Cloudflare Workers require", async () => {
+    // Workers throw "Illegal invocation" when fetch is called as a method of another object.
+    vi.stubGlobal("fetch", function (this: unknown) {
+      if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+      return Promise.resolve(new Response(JSON.stringify({ ok: true }), { status: 202 }));
+    });
+    for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
+    try {
+      const db = await seed();
+      const result = await submitBatch(db.client, USER, { urls });
+      expect(result.ok).toBe(true);
+      expect(db.tables["dm_batch_items"]?.map((r) => r["status"])).toEqual(["queued", "queued"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
