@@ -1,4 +1,4 @@
-# Profile To Pitch Muse
+# ConvoConnect
 
 I have created an n8n workflow, which main purpose is to create highly personalized research-based LinkedIn DMs based on the LinkedIn profile research. It scrapes all the data from the LinkedIn profile URL we provide, analyzes the relevant data, and then writes a research-based, personalized, customized DM for that person. I want to connect this n8n workflow with a personalized, simple, minimalistic front end, which I can share with users.
 

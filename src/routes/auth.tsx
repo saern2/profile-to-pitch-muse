@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, NotebookPen } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
+import { BRAND_TAGLINE, BrandLockup } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,9 +14,9 @@ type AuthMode = "signin" | "signup" | "forgot";
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Sign in to Fieldnote — LinkedIn DM writer" },
+      { title: "Sign in — ConvoConnect" },
       { name: "description", content: "Sign in or create an account to save your business details and write research-based LinkedIn messages." },
-      { property: "og:title", content: "Sign in to Fieldnote" },
+      { property: "og:title", content: "Sign in to ConvoConnect" },
       { property: "og:description", content: "Access your saved business settings and personalized LinkedIn DM workspace." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -84,10 +85,7 @@ function AuthPage() {
     <main className="flex min-h-screen flex-col bg-background">
       <header className="mx-auto flex w-full max-w-7xl items-center px-4 py-6 sm:px-6 lg:px-8">
         <Link to="/" className="flex items-center gap-3 text-foreground">
-          <span className="grid size-9 place-items-center rounded-sm bg-primary text-primary-foreground">
-            <NotebookPen aria-hidden="true" className="size-4" />
-          </span>
-          <span className="font-semibold">Fieldnote</span>
+          <BrandLockup />
         </Link>
       </header>
       <div className="flex flex-1 items-center justify-center px-4 pb-14 pt-6">
@@ -98,14 +96,14 @@ function AuthPage() {
               Back to sign in
             </Button>
           ) : null}
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">Fieldnote workspace</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">{BRAND_TAGLINE}</p>
           <h1 className="mt-3 text-2xl font-semibold">{title}</h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
             {isForgot
               ? "Enter the email address linked to your account."
               : mode === "signup"
                 ? "Your business settings will be ready whenever you sign in."
-                : "Sign in to continue to your LinkedIn DM workspace."}
+                : "Sign in to pick up your drafts where you left them."}
           </p>
 
           <form onSubmit={handleSubmit} className="mt-7 space-y-5">

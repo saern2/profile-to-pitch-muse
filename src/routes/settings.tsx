@@ -16,9 +16,9 @@ import { getDmSettings, saveDmSettings } from "@/lib/dm.functions";
 export const Route = createFileRoute("/settings")({
   head: () => ({
     meta: [
-      { title: "Business settings — Fieldnote" },
+      { title: "Business settings — ConvoConnect" },
       { name: "description", content: "Manage the business context and OpenRouter key used for your personalized LinkedIn DMs." },
-      { property: "og:title", content: "Business settings — Fieldnote" },
+      { property: "og:title", content: "Business settings — ConvoConnect" },
       { property: "og:description", content: "Update your saved business context and model preferences." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

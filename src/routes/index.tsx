@@ -25,9 +25,9 @@ export const Route = createFileRoute("/")({
   },
   head: () => ({
     meta: [
-      { title: "Fieldnote — Research-based LinkedIn DMs" },
+      { title: "ConvoConnect — Researched LinkedIn messages" },
       { name: "description", content: "Turn a LinkedIn profile into a thoughtful, research-based direct message tailored to your business." },
-      { property: "og:title", content: "Fieldnote — Research-based LinkedIn DMs" },
+      { property: "og:title", content: "ConvoConnect — Researched LinkedIn messages" },
       { property: "og:description", content: "Create a personalized LinkedIn message from profile research and your business context." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -148,7 +148,7 @@ function DmWriterPage() {
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-border pb-7">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">Profile research · personalized outreach</p>
-            <h1 className="mt-3 text-3xl font-semibold sm:text-4xl">Write a thoughtful first message.</h1>
+            <h1 className="mt-3 text-3xl font-semibold sm:text-4xl">Know them before you write.</h1>
           </div>
           <p className="max-w-sm text-sm leading-6 text-muted-foreground">
             Drafting for <span className="font-medium text-foreground">{settings.senderCompany}</span>
