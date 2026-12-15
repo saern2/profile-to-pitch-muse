@@ -25,24 +25,22 @@ This project was built with [Lovable](https://lovable.dev).
 
 ## Deploying on Hostinger
 
+Live on Hostinger at https://dms.agentixsquad.com. It rebuilds on every push to `main`.
+
 - **Node.js:** 22 or newer.
-- **Build command:** `NITRO_PRESET=node-server npm run build`
-- **Start command:** `npm run start` (runs `node .output/server/index.mjs`).
+- **Build command:** `npm run build:node` (the plain `npm run build` is Lovable's Cloudflare build and does not run on Node).
+- **Output directory:** `.output` · **Entry file:** `server/index.mjs`
 
-Set these environment variables in Hostinger:
+Environment variables to set in Hostinger (server runtime):
 
-**Build time** — available when the app is built, for browser sign-in:
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_PUBLISHABLE_KEY`
-
-**Server runtime** — available to the running Node.js app:
-- `SUPABASE_URL`
-- `SUPABASE_PUBLISHABLE_KEY`
+- `N8N_WEBHOOK_URL` — single-DM workflow
+- `N8N_BATCH_WEBHOOK_URL` — bulk workflow
+- `N8N_WEBHOOK_SECRET` — shared by both workflows
 - `OPENROUTER_KEY_ENCRYPTION_SECRET`
-- `N8N_WEBHOOK_URL`
-- `N8N_WEBHOOK_SECRET`
 
-Keep `OPENROUTER_KEY_ENCRYPTION_SECRET` unchanged to keep existing saved keys readable. If you use a different value, users will need to re-enter their OpenRouter key in Settings. The DM flow does not require `SUPABASE_SERVICE_ROLE_KEY`.
+The Supabase URL and publishable key are public and come from the committed `.env`; they do not need to be set in Hostinger.
+
+`OPENROUTER_KEY_ENCRYPTION_SECRET` must be the same value everywhere the app runs against this database. If it differs, saved OpenRouter keys cannot be read and each user has to re-enter their key in Settings.
 
 ## Build with Lovable
 
