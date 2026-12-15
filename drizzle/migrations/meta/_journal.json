@@ -22,6 +22,13 @@
       "when": 1797279404482,
       "tag": "0002_create_dm_batch_storage",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797309777401,
+      "tag": "0003_lock_dm_batch_result_batch_row",
+      "breakpoints": true
     }
   ]
 }
