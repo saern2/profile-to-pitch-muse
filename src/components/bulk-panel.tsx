@@ -33,6 +33,7 @@ import {
   type RowState,
 } from "@/lib/dm-batch-display";
 import {
+  BATCH_LANES,
   MAX_BATCH_LINKS,
   parseLinkedInUrls,
   type BatchItemView,
@@ -184,8 +185,8 @@ function BulkForm({ onSubmitted }: { onSubmitted: (batchId: string) => void }) {
                 )}
           </Button>
           <span className="max-w-sm text-xs leading-5 text-muted-foreground">
-            Profiles are handled one at a time on the server. You can close this tab once the batch
-            has started.
+            Up to {BATCH_LANES} profiles are handled at the same time on the server. You can close
+            this tab once the batch has started.
           </span>
         </div>
       </form>
@@ -398,9 +399,9 @@ function BatchResults({ batchId, onNewBatch }: { batchId: string; onNewBatch: ()
 
       {hasQueued && !stalled ? (
         <p className="mt-5 max-w-3xl border-l-2 border-primary pl-4 text-sm leading-6 text-muted-foreground">
-          Profiles are handled in order, one at a time, on the server. One profile can take several
-          minutes when a scraper needs more than one attempt. You can close this tab: the work
-          continues, and this page address will show the results when you come back.
+          Up to {BATCH_LANES} profiles are handled at the same time on the server. One profile can
+          take several minutes when a scraper needs more than one attempt. You can close this tab:
+          the work continues, and this page address will show the results when you come back.
         </p>
       ) : null}
       {stalled ? (
@@ -463,7 +464,7 @@ function BatchResults({ batchId, onNewBatch }: { batchId: string; onNewBatch: ()
               <TableHead className="w-10 text-right">#</TableHead>
               <TableHead className="w-52">Profile</TableHead>
               <TableHead className="w-48">Status</TableHead>
-              <TableHead>Message</TableHead>
+              <TableHead className="min-w-80">Message</TableHead>
               <TableHead className="w-40">Fit</TableHead>
               <TableHead className="w-36">Flags</TableHead>
             </TableRow>

@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  BATCH_LANES,
   MAX_BATCH_LINKS,
   buildBatchPayload,
   isBatchStalled,
+  laneOf,
   orderOpenrouterKeys,
   parseLinkedInUrls,
+  splitIntoLanes,
   readN8nBatchWebhookSettings,
   submitBatchInputSchema,
   toBatchItemView,
@@ -243,5 +246,25 @@ describe("client views", () => {
     expect(isBatchStalled(batch, minutes(19))).toBe(false);
     expect(isBatchStalled(batch, minutes(21))).toBe(true);
     expect(isBatchStalled({ ...batch, items: [item("done")] }, minutes(60))).toBe(false);
+  });
+});
+
+describe("lanes", () => {
+  it("never uses more lanes than rows or than BATCH_LANES", () => {
+    expect(laneOf(1, 1)).toBe(0);
+    expect([1, 2, 3].map((p) => laneOf(p, 3))).toEqual([0, 1, 2]);
+    expect(new Set(Array.from({ length: 25 }, (_, i) => laneOf(i + 1, 25))).size).toBe(BATCH_LANES);
+  });
+
+  it("splits 25 rows into 5 lanes of 5, each in position order, losing none", () => {
+    const rows = Array.from({ length: 25 }, (_, i) => ({ position: 25 - i }));
+    const lanes = splitIntoLanes(rows, 25);
+    expect(lanes.map((lane) => lane.map((r) => r.position))).toEqual([
+      [1, 6, 11, 16, 21],
+      [2, 7, 12, 17, 22],
+      [3, 8, 13, 18, 23],
+      [4, 9, 14, 19, 24],
+      [5, 10, 15, 20, 25],
+    ]);
   });
 });

@@ -1,5 +1,6 @@
 import {
   isBatchStalled,
+  laneOf,
   type BackupKeyView,
   type BatchItemView,
   type BatchView,
@@ -13,21 +14,24 @@ export type RowState =
   | { kind: "stalled" };
 
 /**
- * What each row should say. n8n handles rows in order, one at a time, so only the first queued
- * row is "working"; later ones wait. Rows are shown as stalled only after 20 silent minutes.
+ * What each row should say. A batch runs in lanes (see laneOf): n8n handles each lane's rows in
+ * order, so the first queued row of every lane is "working" and the rows behind it in the same
+ * lane wait. Rows are shown as stalled only after 20 silent minutes.
  */
 export function rowStates(batch: BatchView, now: number = Date.now()): Map<string, RowState> {
   const stalled = isBatchStalled(batch, now);
   const states = new Map<string, RowState>();
-  let queuedSeen = 0;
+  const queuedInLane = new Map<number, number>();
   for (const item of [...batch.items].sort((a, b) => a.position - b.position)) {
     if (item.status === "done") states.set(item.id, { kind: "done" });
     else if (item.status === "failed") states.set(item.id, { kind: "failed" });
     else {
+      const lane = laneOf(item.position, batch.total);
+      const ahead = queuedInLane.get(lane) ?? 0;
       if (stalled) states.set(item.id, { kind: "stalled" });
-      else if (queuedSeen === 0) states.set(item.id, { kind: "working" });
-      else states.set(item.id, { kind: "waiting", ahead: queuedSeen });
-      queuedSeen += 1;
+      else if (ahead === 0) states.set(item.id, { kind: "working" });
+      else states.set(item.id, { kind: "waiting", ahead });
+      queuedInLane.set(lane, ahead + 1);
     }
   }
   return states;
@@ -40,7 +44,7 @@ export function rowStateLabel(state: RowState): string {
     case "failed":
       return "Failed";
     case "working":
-      return "Working on this one";
+      return "Working on it";
     case "waiting":
       return `Waiting (${state.ahead} ahead)`;
     case "stalled":

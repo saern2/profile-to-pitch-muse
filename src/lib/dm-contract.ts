@@ -181,6 +181,27 @@ export const MAX_BATCH_LINKS = 25;
 export const MAX_BACKUP_KEYS = 50;
 /** n8n accepts 1–50 keys in total, primary key included. */
 export const MAX_PAYLOAD_KEYS = 50;
+/**
+ * How many profiles run at the same time. A batch is sent to n8n as this many separate calls
+ * ("lanes"); n8n runs the calls side by side and works through each lane's rows in order.
+ */
+export const BATCH_LANES = 5;
+
+/** The lane a row belongs to. Fixed by its position, so a retry keeps the row in its lane. */
+export function laneOf(position: number, total: number): number {
+  return (position - 1) % Math.max(1, Math.min(BATCH_LANES, total));
+}
+
+/** Groups rows by lane, each lane in position order. Empty lanes are left out. */
+export function splitIntoLanes<T extends { position: number }>(rows: T[], total: number): T[][] {
+  const lanes = new Map<number, T[]>();
+  for (const row of [...rows].sort((a, b) => a.position - b.position)) {
+    const lane = laneOf(row.position, total);
+    lanes.set(lane, [...(lanes.get(lane) ?? []), row]);
+  }
+  return [...lanes.entries()].sort((a, b) => a[0] - b[0]).map(([, group]) => group);
+}
+
 export const PRIMARY_KEY_ID = "primary";
 /** A batch with no update for this long, while rows are still queued, is shown as stalled. */
 export const BATCH_STALL_MS = 20 * 60 * 1000;

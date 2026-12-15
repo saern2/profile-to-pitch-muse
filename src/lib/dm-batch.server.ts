@@ -11,6 +11,7 @@ import {
   orderOpenrouterKeys,
   parseLinkedInUrls,
   readN8nBatchWebhookSettings,
+  splitIntoLanes,
   toBatchItemView,
   type BackupKeyCandidate,
   type BackupKeyView,
@@ -307,8 +308,8 @@ async function loadGenerationContext(
   };
 }
 
-/** Sends the rows to n8n. Returns null on 202, otherwise a plain, secret-free reason. */
-async function dispatchToWorkflow(
+/** Sends one lane of rows to n8n. Returns null on 202, otherwise a plain, secret-free reason. */
+async function dispatchLane(
   context: Extract<GenerationContext, { ok: true }>,
   batchId: string,
   token: string,
@@ -351,6 +352,45 @@ async function dispatchToWorkflow(
       return "The workflow did not answer within 20 seconds. Retry the rows in a moment.";
     }
     return "The workflow could not be reached. Retry the rows in a moment.";
+  }
+}
+
+type DispatchRow = { id: string; position: number; linkedin_url: string; context: string | null };
+
+/**
+ * Sends the rows as up to BATCH_LANES calls at once, so n8n works on several profiles at the
+ * same time. A lane that n8n does not accept has only its own rows marked failed.
+ */
+async function dispatchInLanes(
+  supabase: UserScopedClient,
+  context: Extract<GenerationContext, { ok: true }>,
+  batchId: string,
+  total: number,
+  token: string,
+  rows: DispatchRow[],
+  deps: BatchDeps,
+): Promise<void> {
+  const lanes = splitIntoLanes(rows, total);
+  const failures = await Promise.all(
+    lanes.map((lane) =>
+      dispatchLane(
+        context,
+        batchId,
+        token,
+        lane.map((row) => ({ id: row.id, linkedinUrl: row.linkedin_url, context: row.context })),
+        deps,
+      ),
+    ),
+  );
+  for (const [index, failure] of failures.entries()) {
+    if (!failure) continue;
+    await markDispatchFailed(
+      supabase,
+      batchId,
+      (lanes[index] ?? []).map((row) => row.id),
+      failure,
+      deps.now().toISOString(),
+    );
   }
 }
 
@@ -437,23 +477,7 @@ export async function submitBatch(
     return { ok: false, error: "save_failed", message: "The batch could not be saved. Try again." };
   }
 
-  const ordered = [...items].sort((a, b) => a.position - b.position);
-  const failure = await dispatchToWorkflow(
-    context,
-    batch.id,
-    token,
-    ordered.map((item) => ({ id: item.id, linkedinUrl: item.linkedin_url, context: item.context })),
-    deps,
-  );
-  if (failure) {
-    await markDispatchFailed(
-      supabase,
-      batch.id,
-      ordered.map((item) => item.id),
-      failure,
-      deps.now().toISOString(),
-    );
-  }
+  await dispatchInLanes(supabase, context, batch.id, valid.length, token, items, deps);
   return { ok: true, batchId: batch.id, skippedKeyLabels: context.skippedLabels };
 }
 
@@ -481,7 +505,9 @@ export async function getBatch(
   return {
     batch: {
       id: batch.id,
-      status: batch.status === "done" ? "done" : "running",
+      // Derived from the rows: results that arrive at the same instant can leave the stored
+      // batch status one step behind, and the rows are what is true.
+      status: (items ?? []).some((item) => item.status === "queued") ? "running" : "done",
       total: batch.total,
       dispatchError: batch.dispatch_error,
       createdAt: batch.created_at,
@@ -498,7 +524,7 @@ export async function retryBatchItems(
   deps: BatchDeps = defaultDeps(),
 ): Promise<RetryBatchResult> {
   const { data: batch, error } = await batches(supabase)
-    .select("id,updated_at")
+    .select("id,total,updated_at")
     .eq("id", input.batchId)
     .eq("user_id", userId)
     .maybeSingle();
@@ -562,15 +588,6 @@ export async function retryBatchItems(
     };
   }
 
-  const failure = await dispatchToWorkflow(
-    context,
-    input.batchId,
-    token,
-    targets.map((item) => ({ id: item.id, linkedinUrl: item.linkedin_url, context: item.context })),
-    deps,
-  );
-  if (failure) {
-    await markDispatchFailed(supabase, input.batchId, targetIds, failure, deps.now().toISOString());
-  }
+  await dispatchInLanes(supabase, context, input.batchId, batch.total, token, targets, deps);
   return { ok: true, batchId: input.batchId, retried: targets.length };
 }

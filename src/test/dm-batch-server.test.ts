@@ -192,28 +192,35 @@ describe("submitBatch", () => {
     const result = await submitBatch(db.client, USER, { urls, context: " shared " }, d);
 
     expect(result).toMatchObject({ ok: true, skippedKeyLabels: ["Broken"] });
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.url).toBe(env.N8N_BATCH_WEBHOOK_URL);
+    // Two links -> two lanes -> two calls, so n8n works on both at the same time.
+    expect(calls).toHaveLength(2);
+    expect(calls.every((c) => c.url === env.N8N_BATCH_WEBHOOK_URL)).toBe(true);
     expect(calls[0]?.init.headers).toMatchObject({ "x-dm-secret": WEBHOOK_SECRET });
 
-    const sent = JSON.parse(String(calls[0]?.init.body));
+    const bodies = calls.map((c) => JSON.parse(String(c.init.body)));
+    const sent = bodies[0];
     const batch = db.tables["dm_batches"]?.[0] as Row;
-    expect(sent.batchId).toBe(batch["id"]);
+    expect(bodies.every((b) => b.batchId === batch["id"])).toBe(true);
+    expect(new Set(bodies.map((b) => b.callback.token)).size).toBe(1);
     expect(sent.callback.url).toBe("https://project.test/rest/v1/rpc/record_dm_batch_result");
     expect(sent.callback.apikey).toBe("sb_publishable_test");
     expect(sent.callback.token).toMatch(/^[A-Za-z0-9_-]{43}$/); // 32 bytes, base64url
     expect(batch["callback_token_hash"]).toBe(await sha256Hex(sent.callback.token));
     expect(JSON.stringify(db.tables)).not.toContain(sent.callback.token);
-    expect(sent.openrouterKeys).toEqual([
-      { id: "primary", key: PRIMARY },
-      { id: "bbbbbbbb-0000-4000-8000-000000000001", key: BACKUP },
-    ]);
-    expect(sent.items.map((i: Row) => i["linkedinUrl"])).toEqual([
+    for (const body of bodies) {
+      expect(body.openrouterKeys).toEqual([
+        { id: "primary", key: PRIMARY },
+        { id: "bbbbbbbb-0000-4000-8000-000000000001", key: BACKUP },
+      ]);
+      expect(body.items).toHaveLength(1);
+    }
+    const sentItems = bodies.flatMap((b) => b.items);
+    expect(sentItems.map((i: Row) => i["linkedinUrl"])).toEqual([
       "https://www.linkedin.com/in/a",
       "https://linkedin.com/in/b",
     ]);
-    expect(sent.items[0].context).toBe("shared");
-    expect(sent.items.map((i: Row) => i["id"])).toEqual(
+    expect(sentItems[0].context).toBe("shared");
+    expect(sentItems.map((i: Row) => i["id"])).toEqual(
       db.tables["dm_batch_items"]?.map((r) => r["id"]),
     );
     expect(db.tables["dm_batch_items"]?.every((r) => r["status"] === "queued")).toBe(true);
@@ -273,6 +280,64 @@ describe("submitBatch", () => {
     const notReady = await submitBatch(missing.client, USER, { urls }, d);
     expect(notReady).toMatchObject({ ok: false, error: "bulk_not_ready" });
     expect(await listBackupKeys(missing.client, USER)).toEqual({ ready: false, keys: [] });
+  });
+});
+
+describe("parallel lanes", () => {
+  const twelve = Array.from({ length: 12 }, (_, i) => `https://www.linkedin.com/in/p${i + 1}`);
+
+  it("sends 12 links as 5 calls at once, each lane in order", async () => {
+    const db = await seed();
+    const { deps: d, calls } = deps(accepted);
+    await submitBatch(db.client, USER, { urls: twelve }, d);
+    const lanes = calls.map((c) =>
+      JSON.parse(String(c.init.body)).items.map(
+        (i: Row) => String(i["linkedinUrl"]).split("/in/p")[1],
+      ),
+    );
+    expect(lanes).toEqual([
+      ["1", "6", "11"],
+      ["2", "7", "12"],
+      ["3", "8"],
+      ["4", "9"],
+      ["5", "10"],
+    ]);
+  });
+
+  it("when n8n refuses one lane, only that lane's rows fail and the rest keep running", async () => {
+    const db = await seed();
+    const calls: string[] = [];
+    const fetchMock = (async (_url: string, init: RequestInit) => {
+      const body = String(init.body);
+      calls.push(body);
+      return body.includes("/in/p2") ? new Response("", { status: 500 }) : accepted();
+    }) as unknown as typeof fetch;
+    await submitBatch(db.client, USER, { urls: twelve }, { env, fetch: fetchMock, now: () => NOW });
+
+    const byPosition = Object.fromEntries(
+      (db.tables["dm_batch_items"] ?? []).map((r) => [r["position"], r["status"]]),
+    );
+    const failed = Object.keys(byPosition).filter((p) => byPosition[p] === "failed");
+    expect(failed).toEqual(["2", "7", "12"]);
+    expect(Object.values(byPosition).filter((v) => v === "queued")).toHaveLength(9);
+    expect((db.tables["dm_batches"]?.[0] as Row)["status"]).toBe("running");
+  });
+
+  it("a retried row goes back to its own lane", async () => {
+    const db = await seed();
+    const { deps: down } = deps(() => new Response("", { status: 500 }));
+    const result = await submitBatch(db.client, USER, { urls: twelve }, down);
+    const batchId = (result as { batchId: string }).batchId;
+    const rows = db.tables["dm_batch_items"] ?? [];
+    const pick = (position: number) => String(rows.find((r) => r["position"] === position)?.["id"]);
+    const { deps: d, calls } = deps(accepted);
+    await retryBatchItems(db.client, USER, { batchId, itemIds: [pick(6), pick(11), pick(3)] }, d);
+    const lanes = calls.map((c) =>
+      JSON.parse(String(c.init.body)).items.map(
+        (i: Row) => String(i["linkedinUrl"]).split("/in/p")[1],
+      ),
+    );
+    expect(lanes).toEqual([["6", "11"], ["3"]]);
   });
 });
 
@@ -338,7 +403,7 @@ describe("retryBatchItems", () => {
       d,
     );
     expect(result).toMatchObject({ ok: true, retried: 2 });
-    expect(JSON.parse(String(calls[0]?.init.body)).items).toHaveLength(2);
+    expect(calls.flatMap((c) => JSON.parse(String(c.init.body)).items)).toHaveLength(2);
   });
 
   it("does nothing for rows that are not failed", async () => {

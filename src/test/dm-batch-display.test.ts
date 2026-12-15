@@ -40,26 +40,37 @@ const labels = (b: BatchView, now: number) =>
   b.items.map((i) => rowStateLabel(rowStates(b, now).get(i.id)!));
 
 describe("row display", () => {
-  it("shows one working row and the rest waiting with how many are ahead", () => {
-    const b = batch([
-      item(1, "done"),
-      item(2, "queued"),
-      item(3, "failed"),
-      item(4, "queued"),
-      item(5, "queued"),
-    ]);
+  it("up to 5 rows are worked on at once; a 5-row batch has nobody waiting", () => {
+    const b = batch([1, 2, 3, 4, 5].map((n) => item(n, "queued")));
+    expect(labels(b, t0 + 60_000)).toEqual(Array(5).fill("Working on it"));
+  });
+
+  it("in a 12-row batch the first 5 are worked on and the rest wait behind their own lane", () => {
+    const b = batch(Array.from({ length: 12 }, (_, i) => item(i + 1, "queued")));
     expect(labels(b, t0 + 60_000)).toEqual([
-      "Done",
-      "Working on this one",
-      "Failed",
-      "Waiting (1 ahead)",
+      ...Array(5).fill("Working on it"),
+      ...Array(5).fill("Waiting (1 ahead)"),
+      "Waiting (2 ahead)",
       "Waiting (2 ahead)",
     ]);
   });
 
+  it("when a lane's first row finishes, the next row in that lane is the one being worked on", () => {
+    const rows = Array.from({ length: 12 }, (_, i) => item(i + 1, "queued"));
+    rows[0] = item(1, "done");
+    rows[1] = item(2, "failed");
+    const states = labels(batch(rows), t0 + 60_000);
+    expect(states[0]).toBe("Done");
+    expect(states[1]).toBe("Failed");
+    expect(states[5]).toBe("Working on it"); // row 6 follows row 1
+    expect(states[6]).toBe("Working on it"); // row 7 follows row 2
+    expect(states[7]).toBe("Waiting (1 ahead)"); // row 8 still behind row 3
+    expect(states[10]).toBe("Waiting (1 ahead)"); // row 11 behind row 6
+  });
+
   it("keeps showing work in progress for a slow row (19 minutes)", () => {
     const b = batch([item(1, "queued"), item(2, "queued")]);
-    expect(labels(b, t0 + 19 * 60_000)).toEqual(["Working on this one", "Waiting (1 ahead)"]);
+    expect(labels(b, t0 + 19 * 60_000)).toEqual(["Working on it", "Working on it"]);
   });
 
   it("shows queued rows as stopped responding only after 20 silent minutes; finished rows keep their result", () => {
